@@ -1660,18 +1660,31 @@
     var data = { name: name, species: species, sex: sex, level: level, memo: memo, rouletteTarget: rouletteTarget };
 
     if (id) {
+      var existing = getMonsterById(id);
+      var backup = existing ? JSON.parse(JSON.stringify(existing)) : null;
       var updated = updateMonster(id, data);
       if (!updated) {
         showFormFeedback('monsterFormFeedback', '編集対象のモンスターが見つかりませんでした。');
         return;
       }
-      saveState();
+      if (!saveState()) {
+        if (backup) {
+          var idx = state.monsters.findIndex(function (m) { return m.id === id; });
+          if (idx !== -1) state.monsters[idx] = backup;
+        }
+        renderAll();
+        return;
+      }
       renderAll();
       resetMonsterForm();
       showToast('「' + updated.name + '」を更新しました。', 'success');
     } else {
       var created = addMonster(data);
-      saveState();
+      if (!saveState()) {
+        removeMonsterById(created.id);
+        renderAll();
+        return;
+      }
       renderAll();
       resetMonsterForm();
       showToast('「' + created.name + '」を名簿に登録しました。', 'success');
@@ -2033,10 +2046,10 @@
     if (childPart) parentMemo += ' / 誕生: ' + childPart;
     var mergedMemo = parentMemo;
     if (childMemo) {
-      var suffix = ' / メモ: ' + childMemo;
+      var suffix = ' / メモ: ';
       var maxMemoLen = MONSTER_MEMO_MAX - parentMemo.length - suffix.length;
       if (maxMemoLen > 0) {
-        mergedMemo = parentMemo + ' / メモ: ' + childMemo.slice(0, maxMemoLen);
+        mergedMemo = parentMemo + suffix + childMemo.slice(0, maxMemoLen);
       } else {
         // 親情報が収まらない場合でも最低限親情報を優先（上限は超えないよう切り詰め）
         mergedMemo = parentMemo.slice(0, MONSTER_MEMO_MAX);

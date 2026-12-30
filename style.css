@@ -54,6 +54,17 @@ body {
   font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Segoe UI", sans-serif;
   line-height: 1.6;
   background-color: #e8dcc3;
+  background-image:
+    radial-gradient(circle at 10% 10%, rgba(255, 255, 255, 0.35), transparent 35%),
+    radial-gradient(circle at 90% 20%, rgba(139, 90, 43, 0.06), transparent 30%),
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 28px,
+      rgba(139, 90, 43, 0.015) 28px,
+      rgba(139, 90, 43, 0.015) 29px
+    ),
+    linear-gradient(180deg, #efe4c8 0%, #e3d4b0 100%);
 }
 
 /* 雰囲気を出す見出し系は明朝体 */
@@ -99,18 +110,6 @@ body {
 .modal-note,
 .confirm-message {
   font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Segoe UI", sans-serif;
-}
-  background-image:
-    radial-gradient(circle at 10% 10%, rgba(255, 255, 255, 0.35), transparent 35%),
-    radial-gradient(circle at 90% 20%, rgba(139, 90, 43, 0.06), transparent 30%),
-    repeating-linear-gradient(
-      0deg,
-      transparent,
-      transparent 28px,
-      rgba(139, 90, 43, 0.015) 28px,
-      rgba(139, 90, 43, 0.015) 29px
-    ),
-    linear-gradient(180deg, #efe4c8 0%, #e3d4b0 100%);
 }
 
 img {
