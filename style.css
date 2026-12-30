@@ -51,9 +51,55 @@ body {
   margin: 0;
   min-height: 100vh;
   color: var(--ink);
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", "Noto Serif JP", "Georgia", serif;
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Segoe UI", sans-serif;
   line-height: 1.6;
   background-color: #e8dcc3;
+}
+
+/* 雰囲気を出す見出し系は明朝体 */
+.app-title,
+.panel-title,
+.card-title,
+.slot-name,
+.memorial-name,
+.memorial-ribbon,
+.modal-title,
+.pair-result-text,
+.empty-title,
+.title-eyebrow {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "MS PMincho", "Noto Serif JP", "Georgia", serif;
+}
+
+/* 入力・小ラベル・詳細はゴシックで読みやすく */
+.input,
+.btn,
+.tab-btn,
+.field-label,
+.filter-label,
+.filter-check,
+.list-summary,
+.monster-meta,
+.monster-memo,
+.monster-species,
+.pool-chip,
+.pool-note,
+.slot-detail,
+.pair-confirm-note,
+.history-date,
+.history-meta,
+.memorial-details,
+.memorial-message,
+.memorial-recorded,
+.data-desc,
+.data-action-note,
+.storage-info,
+.toast,
+.save-indicator,
+.compact-toggle,
+.modal-note,
+.confirm-message {
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Segoe UI", sans-serif;
+}
   background-image:
     radial-gradient(circle at 10% 10%, rgba(255, 255, 255, 0.35), transparent 35%),
     radial-gradient(circle at 90% 20%, rgba(139, 90, 43, 0.06), transparent 30%),
@@ -1582,6 +1628,10 @@ select.input {
   gap: 10px;
   margin-top: 20px;
   flex-wrap: wrap;
+  align-items: center;
+}
+.modal-actions .btn-danger {
+  margin-right: auto;
 }
 
 /* 配合モーダル */
@@ -1802,17 +1852,27 @@ select.input {
   justify-content: center;
 }
 
-/* タブを縦積み寄りに */
+/* タブは2x2グリッドで上部スペースを節約 */
 .app.is-compact .tab-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 .app.is-compact .tab-btn {
-  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
   border-radius: 8px;
   border-bottom: 1px solid var(--line-strong);
   justify-content: flex-start;
-  padding: 10px 12px;
+  padding: 10px 10px;
   min-height: 44px;
+  font-size: 0.8rem;
+  gap: 6px;
+}
+.app.is-compact .tab-label {
+  white-space: normal;
+  line-height: 1.25;
+  text-align: left;
 }
 .app.is-compact .tab-btn.is-active::after {
   left: 0;

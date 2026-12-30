@@ -263,6 +263,8 @@
     return base;
   }
 
+  var MONSTER_MEMO_MAX = 200;
+
   /** モンスター1件を正規化 */
   function normalizeMonster(m) {
     if (!m || typeof m !== 'object') return null;
@@ -275,7 +277,7 @@
       species: safeStr(m.species).slice(0, 30),
       sex: sex,
       level: parseLevel(m.level),
-      memo: safeStr(m.memo).slice(0, 120),
+      memo: safeStr(m.memo).slice(0, MONSTER_MEMO_MAX),
       rouletteTarget: m.rouletteTarget !== false,
       createdAt: safeStr(m.createdAt) || nowISO(),
       updatedAt: safeStr(m.updatedAt) || nowISO()
@@ -316,7 +318,8 @@
         name: safeStr(parent.name).slice(0, 30) || '（不明）',
         species: safeStr(parent.species).slice(0, 30),
         sex: ['male', 'female', 'bisexual'].indexOf(parent.sex) !== -1 ? parent.sex : 'male',
-        level: parseLevel(parent.level)
+        level: parseLevel(parent.level),
+        memo: safeStr(parent.memo).slice(0, MONSTER_MEMO_MAX)
       };
     }
     var child = p.child && typeof p.child === 'object' ? p.child : {};
@@ -333,7 +336,7 @@
         sex: childSex,
         level: parseLevel(child.level),
         part: safeStr(child.part).slice(0, 20),
-        memo: safeStr(child.memo).slice(0, 120)
+        memo: safeStr(child.memo).slice(0, MONSTER_MEMO_MAX)
       }
     };
   }
@@ -381,19 +384,15 @@
     if (!el) return;
     try {
       var json = JSON.stringify(state);
-      var bytes = 0;
-      // 文字列長から概算バイト数（UTF-16想定の簡易見積りではなくUTF-8概算）
-      if (typeof Blob !== 'undefined') {
-        bytes = new Blob([json]).size;
-      } else {
-        bytes = json.length;
-      }
+      // localStorageはUTF-16で保持されるため、文字数×2バイトで概算（Base64画像の増加を反映しやすい）
+      var bytes = json.length * 2;
       var kb = (bytes / 1024).toFixed(1);
+      var mb = (bytes / (1024 * 1024)).toFixed(2);
       var monsterCount = state.monsters.length;
       var memorialCount = state.memorials.length;
       var pairingCount = state.pairings.length;
       var imageCount = state.memorials.filter(function (m) { return !!m.imageData; }).length;
-      el.textContent = '名簿 ' + monsterCount + '匹 / 追悼 ' + memorialCount + '件（画像' + imageCount + '件）/ 配合記録 ' + pairingCount + '件 ｜ 保存データ約 ' + kb + ' KB（localStorageの上限はブラウザにより概ね5MB前後）';
+      el.textContent = '名簿 ' + monsterCount + '匹 / 追悼 ' + memorialCount + '件（画像' + imageCount + '件）/ 配合記録 ' + pairingCount + '件 ｜ 保存データ約 ' + kb + ' KB（約 ' + mb + ' MB / 目安5MB）';
     } catch (e) {
       el.textContent = '保存状況を取得できませんでした。';
     }
@@ -426,7 +425,7 @@
       species: safeStr(data.species).slice(0, 30),
       sex: data.sex || 'male',
       level: parseLevel(data.level),
-      memo: safeStr(data.memo).slice(0, 120),
+      memo: safeStr(data.memo).slice(0, MONSTER_MEMO_MAX),
       rouletteTarget: !!data.rouletteTarget,
       createdAt: nowISO(),
       updatedAt: nowISO()
@@ -443,7 +442,7 @@
     monster.species = safeStr(data.species).slice(0, 30);
     monster.sex = data.sex || monster.sex;
     monster.level = parseLevel(data.level);
-    monster.memo = safeStr(data.memo).slice(0, 120);
+    monster.memo = safeStr(data.memo).slice(0, MONSTER_MEMO_MAX);
     monster.rouletteTarget = !!data.rouletteTarget;
     monster.updatedAt = nowISO();
     return monster;
@@ -529,14 +528,16 @@
         name: father.name,
         species: father.species || '',
         sex: father.sex,
-        level: father.level
+        level: father.level,
+        memo: safeStr(father.memo).slice(0, MONSTER_MEMO_MAX)
       },
       mother: {
         id: mother.id,
         name: mother.name,
         species: mother.species || '',
         sex: mother.sex,
-        level: mother.level
+        level: mother.level,
+        memo: safeStr(mother.memo).slice(0, MONSTER_MEMO_MAX)
       },
       child: {
         id: child.id,
@@ -545,7 +546,7 @@
         sex: child.sex,
         level: child.level,
         part: safeStr(child.part).slice(0, 20),
-        memo: child.memo || ''
+        memo: safeStr(child.memo).slice(0, MONSTER_MEMO_MAX)
       }
     };
     state.pairings.unshift(pairing);
@@ -579,7 +580,7 @@
         species: safeStr(parent.species).slice(0, 30),
         sex: (parent.sex === 'male' || parent.sex === 'female' || parent.sex === 'bisexual') ? parent.sex : 'male',
         level: parseLevel(parent.level),
-        memo: '配合取り消しで名簿に復帰',
+        memo: safeStr(parent.memo).slice(0, MONSTER_MEMO_MAX),
         rouletteTarget: false,
         createdAt: nowISO(),
         updatedAt: nowISO()
@@ -1257,11 +1258,12 @@
     spinState.timers = [];
   }
 
-  /** 演出を停止（スキップ） */
+  /** 演出を停止（スキップ/中断） */
   function stopSpin() {
     spinState.token += 1;
     clearSpinTimers();
     spinState.running = false;
+    pendingSpinResult = null;
     setSpinningUI(false);
     updateRouletteButtons();
   }
@@ -1283,6 +1285,14 @@
     var finalFemaleId = options.finalFemaleId;
     var maleAnimPool = options.malePoolForAnim || [];
     var femaleAnimPool = options.femalePoolForAnim || [];
+
+    // スキップ用に最終結果を保持
+    pendingSpinResult = {
+      token: token,
+      finalMaleId: finalMaleId,
+      finalFemaleId: finalFemaleId,
+      mode: mode
+    };
 
     // アニメーション中の仮表示
     var startedAt = Date.now();
@@ -1331,6 +1341,7 @@
     clearSpinTimers();
     spinState.running = false;
     setSpinningUI(false);
+    pendingSpinResult = null;
 
     if (mode === 'both' || mode === 'male') {
       currentPair.maleId = finalMaleId;
@@ -1387,29 +1398,27 @@
   function rerollMale() {
     if (spinState.running) return;
     var femaleId = currentPair.femaleId;
-    if (!femaleId || !getMonsterById(femaleId)) {
-      // ♀が未選択なら同時抽選を促す
-      setRouletteStatus('先に「♂と♀を同時に抽選！」でペアを決めるか、♀枠を先に決めてください。', 'error');
-      // ただし♀未選択でも♂だけ選べるようにする（♀と重ならない範囲）
-      // この場合は全♂候補から選ぶ
+    var female = femaleId ? getMonsterById(femaleId) : null;
+    if (!female) {
+      // ♀が未選択なら、♂枠だけ単体で抽選する
       var allMales = getMalePool();
       if (allMales.length === 0) {
         setRouletteStatus('♂枠の候補がいません。名簿で♂または♂♀をルーレット対象ONにしてください。', 'error');
         return;
       }
       var chosenM = pickRandom(allMales);
-      setRouletteStatus('♂枠を抽選中...', '');
+      setRouletteStatus('♂枠を単体で抽選中...', '');
       runSpin({
         mode: 'male',
         finalMaleId: chosenM.id,
-        finalFemaleId: currentPair.femaleId,
+        finalFemaleId: null,
         malePoolForAnim: allMales,
         femalePoolForAnim: getFemalePool()
       });
       return;
     }
 
-    var candidates = getMaleCandidatesExcluding(femaleId);
+    var candidates = getMaleCandidatesExcluding(female.id);
     if (candidates.length === 0) {
       setRouletteStatus('♀枠と組める♂候補がいません（同一モンスターの重複を除外しています）。', 'error');
       return;
@@ -1419,7 +1428,7 @@
     runSpin({
       mode: 'male',
       finalMaleId: chosen.id,
-      finalFemaleId: femaleId,
+      finalFemaleId: female.id,
       malePoolForAnim: candidates,
       femalePoolForAnim: getFemalePool()
     });
@@ -1429,18 +1438,19 @@
   function rerollFemale() {
     if (spinState.running) return;
     var maleId = currentPair.maleId;
-    if (!maleId || !getMonsterById(maleId)) {
-      setRouletteStatus('先に「♂と♀を同時に抽選！」でペアを決めるか、♂枠を先に決めてください。', 'error');
+    var male = maleId ? getMonsterById(maleId) : null;
+    if (!male) {
+      // ♂が未選択なら、♀枠だけ単体で抽選する
       var allFemales = getFemalePool();
       if (allFemales.length === 0) {
         setRouletteStatus('♀枠の候補がいません。名簿で♀または♂♀をルーレット対象ONにしてください。', 'error');
         return;
       }
       var chosenF = pickRandom(allFemales);
-      setRouletteStatus('♀枠を抽選中...', '');
+      setRouletteStatus('♀枠を単体で抽選中...', '');
       runSpin({
         mode: 'female',
-        finalMaleId: currentPair.maleId,
+        finalMaleId: null,
         finalFemaleId: chosenF.id,
         malePoolForAnim: getMalePool(),
         femalePoolForAnim: allFemales
@@ -1448,7 +1458,7 @@
       return;
     }
 
-    var candidates = getFemaleCandidatesExcluding(maleId);
+    var candidates = getFemaleCandidatesExcluding(male.id);
     if (candidates.length === 0) {
       setRouletteStatus('♂枠と組める♀候補がいません（同一モンスターの重複を除外しています）。', 'error');
       return;
@@ -1457,7 +1467,7 @@
     setRouletteStatus('♀枠を再抽選中...', '');
     runSpin({
       mode: 'female',
-      finalMaleId: maleId,
+      finalMaleId: male.id,
       finalFemaleId: chosen.id,
       malePoolForAnim: getMalePool(),
       femalePoolForAnim: candidates
@@ -1487,33 +1497,15 @@
   /** スキップ（即時確定） */
   function skipSpin() {
     if (!spinState.running) return;
-    // 最後に決めたfinalはtoken管理内にあるが、ここでは現在のinterval内の計算結果を再現できないため
-    // spinBoth/reroll時に選んだ値を保持する必要がある。→ runSpinで保持済みの値を使うため、
-    // finishSpinを直接呼べるようにtokenと値を保持する。
-    // 簡易に：タイマーを止めて、次のtick相当を強制実行する代わりに、保持値を使う。
-    // runSpin内で保持していないので、保持用を別管理する。
     if (pendingSpinResult) {
       finishSpin(pendingSpinResult.token, pendingSpinResult.finalMaleId, pendingSpinResult.finalFemaleId, pendingSpinResult.mode);
+    } else {
+      stopSpin();
     }
   }
 
   // スキップ用に最後の演出情報を保持
   var pendingSpinResult = null;
-
-  // runSpinをラップしてpendingSpinResultをセットする
-  var _runSpinOriginal = runSpin;
-  runSpin = function (options) {
-    if (spinState.running) return;
-    pendingSpinResult = {
-      token: spinState.token + 1, // runSpin内で++されるので先読み
-      finalMaleId: options.finalMaleId,
-      finalFemaleId: options.finalFemaleId,
-      mode: options.mode
-    };
-    _runSpinOriginal(options);
-    // tokenがずれないよう同期（runSpin内で++する）
-    if (pendingSpinResult) pendingSpinResult.token = spinState.token;
-  };
 
   // ----------------------------------------------------------
   // 7. モーダル / トースト / 画面操作
@@ -1601,10 +1593,11 @@
     $('monsterId').value = '';
     $('monsterRouletteTarget').checked = true;
     updateRouletteTargetToggleText();
-    setText('monsterSubmitBtn', '＋ 名簿に登録する');
     var submitBtn = $('monsterSubmitBtn');
     if (submitBtn) submitBtn.innerHTML = '<span aria-hidden="true">＋</span> 名簿に登録する';
     $('monsterCancelBtn').style.display = 'none';
+    var delBtn = $('monsterDeleteBtn');
+    if (delBtn) delBtn.style.display = 'none';
     setText('rosterFormTitle', '仲間を登録する');
     showFormFeedback('monsterFormFeedback', '');
   }
@@ -1625,6 +1618,8 @@
     var submitBtn = $('monsterSubmitBtn');
     if (submitBtn) submitBtn.innerHTML = '<span aria-hidden="true">✎</span> 変更を保存する';
     $('monsterCancelBtn').style.display = '';
+    var delBtn = $('monsterDeleteBtn');
+    if (delBtn) delBtn.style.display = '';
     showFormFeedback('monsterFormFeedback', '');
 
     // フォーム位置へスクロール
@@ -1691,6 +1686,34 @@
     text.textContent = checkbox.checked ? 'ON（抽選に入れる）' : 'OFF（抽選から除外）';
   }
 
+  /** 編集中モンスターを削除（誤登録・サンプル重複の整理用） */
+  function confirmDeleteMonsterFromForm() {
+    var id = safeStr($('monsterId').value);
+    var monster = id ? getMonsterById(id) : null;
+    if (!monster) return;
+    showConfirm({
+      title: 'この記録を削除',
+      message: '「' + monster.name + '」を名簿から削除しますか？\n\nこの操作は取り消せません（追悼の書には残りません）。\n誤登録やサンプル重複の整理用です。',
+      okLabel: '削除する',
+      cancelLabel: 'キャンセル',
+      danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      var backup = JSON.parse(JSON.stringify(monster));
+      removeMonsterById(monster.id);
+      if (currentPair.maleId === monster.id) currentPair.maleId = null;
+      if (currentPair.femaleId === monster.id) currentPair.femaleId = null;
+      if (!saveState()) {
+        state.monsters.push(backup);
+        renderAll();
+        return;
+      }
+      resetMonsterForm();
+      renderAll();
+      showToast('「' + backup.name + '」を削除しました。', 'success');
+    });
+  }
+
   /** 一覧から対象ON/OFFを切り替え */
   function toggleMonsterTarget(id) {
     if (spinState.running) {
@@ -1699,9 +1722,14 @@
     }
     var monster = getMonsterById(id);
     if (!monster) return;
+    var prev = monster.rouletteTarget;
     monster.rouletteTarget = !monster.rouletteTarget;
     monster.updatedAt = nowISO();
-    saveState();
+    if (!saveState()) {
+      monster.rouletteTarget = prev; // 保存失敗時は戻す
+      renderAll();
+      return;
+    }
     renderAll();
     // もし選択中の個体が対象外になったら表示が更新される（renderRouletteSlotsで外れる）
   }
@@ -1730,6 +1758,8 @@
     $('memorialImageInput').value = '';
     showFormFeedback('memorialFormFeedback', '');
     $('memorialSubmitBtn').innerHTML = '<span aria-hidden="true">🕯️</span> 追悼の書に記録する';
+    var delBtn = $('memorialDeleteBtn');
+    if (delBtn) delBtn.style.display = 'none';
     $('memorialModalIntro').innerHTML = '<p>「' + escapeHTML(monster.name) + '」を追悼の書へ移します。よろしければ最期の記録を残してください。</p>';
 
     openModal('memorialModal');
@@ -1755,6 +1785,8 @@
     $('memorialImageInput').value = '';
     showFormFeedback('memorialFormFeedback', '');
     $('memorialSubmitBtn').innerHTML = '<span aria-hidden="true">💾</span> 変更を保存する';
+    var delBtn = $('memorialDeleteBtn');
+    if (delBtn) delBtn.style.display = '';
     $('memorialModalIntro').innerHTML = '<p>追悼カードの内容を編集できます。</p>';
 
     openModal('memorialModal');
@@ -1809,13 +1841,23 @@
     };
 
     if (memorialId) {
-      // 編集
+      // 編集（保存失敗時にロールバックできるよう退避）
+      var existing = getMemorialById(memorialId);
+      if (!existing) {
+        showFormFeedback('memorialFormFeedback', '追悼データが見つかりませんでした。');
+        return;
+      }
+      var backup = JSON.parse(JSON.stringify(existing));
       var updated = updateMemorial(memorialId, data);
       if (!updated) {
         showFormFeedback('memorialFormFeedback', '追悼データが見つかりませんでした。');
         return;
       }
       if (!saveState()) {
+        // ロールバック
+        var idx = state.memorials.findIndex(function (m) { return m.id === memorialId; });
+        if (idx !== -1) state.memorials[idx] = backup;
+        renderAll();
         showFormFeedback('memorialFormFeedback', '保存に失敗しました。画像サイズを小さくするか、不要なデータを整理してください。');
         return;
       }
@@ -1859,6 +1901,32 @@
     showToast('「' + name + '」を追悼の書に記録しました。', 'success');
   }
 
+  /** 追悼カード削除（誤登録整理用） */
+  function confirmDeleteMemorial() {
+    var memorialId = safeStr($('memorialId').value);
+    var memorial = memorialId ? getMemorialById(memorialId) : null;
+    if (!memorial) return;
+    showConfirm({
+      title: '追悼カードを削除',
+      message: '「' + memorial.name + '」の追悼カードを削除しますか？\n\nこの操作は取り消せません。',
+      okLabel: '削除する',
+      cancelLabel: 'キャンセル',
+      danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      var backup = JSON.parse(JSON.stringify(memorial));
+      removeMemorialById(memorial.id);
+      if (!saveState()) {
+        state.memorials.unshift(backup);
+        renderAll();
+        return;
+      }
+      closeModal('memorialModal');
+      renderAll();
+      showToast('追悼カードを削除しました。', 'success');
+    });
+  }
+
   /** 追悼から名簿へ戻す確認 */
   function confirmRestoreMemorial(memorialId) {
     var memorial = getMemorialById(memorialId);
@@ -1871,12 +1939,19 @@
       danger: false
     }).then(function (ok) {
       if (!ok) return;
+      var backupMemorial = JSON.parse(JSON.stringify(memorial));
       var restored = restoreMemorialToRoster(memorialId);
       if (!restored) {
         showToast('復帰に失敗しました。', 'error');
         return;
       }
-      saveState();
+      if (!saveState()) {
+        // ロールバック
+        removeMonsterById(restored.id);
+        state.memorials.unshift(backupMemorial);
+        renderAll();
+        return;
+      }
       renderAll();
       showToast('「' + restored.name + '」を名簿に戻しました。', 'success');
     });
@@ -1953,11 +2028,21 @@
       return;
     }
 
-    // 親情報を自動でメモに追記
+    // 親情報を自動でメモに追記（親情報が途中で切れないよう優先）
     var parentMemo = '親: ♂' + male.name + '（' + (male.species || '種族不明') + '）× ♀' + female.name + '（' + (female.species || '種族不明') + '）';
     if (childPart) parentMemo += ' / 誕生: ' + childPart;
-    var mergedMemo = childMemo ? (childMemo + ' / ' + parentMemo) : parentMemo;
-    if (mergedMemo.length > 120) mergedMemo = mergedMemo.slice(0, 120);
+    var mergedMemo = parentMemo;
+    if (childMemo) {
+      var suffix = ' / メモ: ' + childMemo;
+      var maxMemoLen = MONSTER_MEMO_MAX - parentMemo.length - suffix.length;
+      if (maxMemoLen > 0) {
+        mergedMemo = parentMemo + ' / メモ: ' + childMemo.slice(0, maxMemoLen);
+      } else {
+        // 親情報が収まらない場合でも最低限親情報を優先（上限は超えないよう切り詰め）
+        mergedMemo = parentMemo.slice(0, MONSTER_MEMO_MAX);
+      }
+    }
+    if (mergedMemo.length > MONSTER_MEMO_MAX) mergedMemo = mergedMemo.slice(0, MONSTER_MEMO_MAX);
 
     // 1. 子を名簿に追加
     var child = addMonster({
@@ -1968,8 +2053,6 @@
       memo: mergedMemo,
       rouletteTarget: true
     });
-    // partはモンスター自体の項目ではないが、履歴には保存する
-    child.part = childPart;
 
     // 2. 配合履歴を追加
     addPairing(male, female, {
@@ -2034,12 +2117,17 @@
       danger: true
     }).then(function (ok) {
       if (!ok) return;
+      var backupState = JSON.parse(JSON.stringify(state));
       var result = undoPairing(pairingId);
       if (!result.ok) {
         showToast(result.message || '取り消しに失敗しました。', 'error');
         return;
       }
-      saveState();
+      if (!saveState()) {
+        state = backupState;
+        renderAll();
+        return;
+      }
       renderAll();
       if (result.childStillExists) {
         showToast('配合を取り消しました（子どもは既に名簿にいないため削除されませんでした）。', 'info');
@@ -2236,12 +2324,21 @@
         danger: true
       }).then(function (ok) {
         if (!ok) return;
+        var backupState = JSON.parse(JSON.stringify(state));
+        var backupPair = { maleId: currentPair.maleId, femaleId: currentPair.femaleId };
         state = validation.normalized;
         // ルーレット選択は解除
         currentPair.maleId = null;
         currentPair.femaleId = null;
         if (!saveState()) {
-          showToast('復元データの保存に失敗しました。容量が上限を超えている可能性があります。', 'error');
+          // 保存失敗時は元データを復元
+          state = backupState;
+          currentPair.maleId = backupPair.maleId;
+          currentPair.femaleId = backupPair.femaleId;
+          renderAll();
+          resetMonsterForm();
+          showToast('インポートの保存に失敗したため、元のデータを維持しました。', 'error');
+          return;
         }
         renderAll();
         resetMonsterForm();
@@ -2304,7 +2401,7 @@
       var samples = [
         { name: 'スラぼう', species: 'スライム', sex: 'male', level: 5, rouletteTarget: true, memo: 'サンプル' },
         { name: 'ホイミン', species: 'ホイミスライム', sex: 'male', level: 5, rouletteTarget: true, memo: 'サンプル' },
-        { name: 'わさびなす', species: 'ナスビナーラ', sex: 'male', level: 5, rouletteTarget: true, memo: 'サンプル' },
+        { name: 'わさびなす', species: 'ナスビナーラ', sex: 'female', level: 5, rouletteTarget: true, memo: 'サンプル' },
         { name: 'ドラー', species: 'ドラキー', sex: 'male', level: 4, rouletteTarget: true, memo: 'サンプル' },
         { name: 'ラルクヘア', species: 'アントベア', sex: 'male', level: 4, rouletteTarget: true, memo: 'サンプル' },
         { name: 'アンジェラ・アキ', species: 'アントベア', sex: 'female', level: 3, rouletteTarget: true, memo: 'サンプル' },
@@ -2313,7 +2410,12 @@
         { name: 'ライム', species: 'スライム', sex: 'female', level: 1, rouletteTarget: true, memo: 'サンプル' }
       ];
       samples.forEach(function (s) { addMonster(s); });
-      saveState();
+      if (!saveState()) {
+        // 失敗時は追加分を取り除く（末尾9件が今回追加分）
+        state.monsters.splice(-samples.length, samples.length);
+        renderAll();
+        return;
+      }
       renderAll();
       showToast('サンプルデータ（9匹）を追加しました。', 'success');
       switchTab('roster');
@@ -2338,11 +2440,16 @@
         danger: true
       }).then(function (ok2) {
         if (!ok2) return;
+        var backupState = JSON.parse(JSON.stringify(state));
         state = createEmptyState();
         currentPair.maleId = null;
         currentPair.femaleId = null;
         stopSpin();
-        saveState();
+        if (!saveState()) {
+          state = backupState;
+          renderAll();
+          return;
+        }
         renderAll();
         resetMonsterForm();
         showToast('全データをリセットしました。', 'success');
@@ -2399,6 +2506,9 @@
       resetMonsterForm();
     });
 
+    var deleteBtn = $('monsterDeleteBtn');
+    if (deleteBtn) deleteBtn.addEventListener('click', confirmDeleteMonsterFromForm);
+
     var targetToggle = $('monsterRouletteTarget');
     if (targetToggle) targetToggle.addEventListener('change', updateRouletteTargetToggleText);
 
@@ -2445,6 +2555,8 @@
     var cancelBtn = $('memorialCancelBtn');
     if (closeBtn) closeBtn.addEventListener('click', function () { closeModal('memorialModal'); });
     if (cancelBtn) cancelBtn.addEventListener('click', function () { closeModal('memorialModal'); });
+    var delBtn = $('memorialDeleteBtn');
+    if (delBtn) delBtn.addEventListener('click', confirmDeleteMemorial);
 
     var imageInput = $('memorialImageInput');
     if (imageInput) imageInput.addEventListener('change', handleMemorialImageChange);

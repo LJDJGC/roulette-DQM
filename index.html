@@ -100,7 +100,7 @@
               </label>
               <label class="field field-wide">
                 <span class="field-label">メモ（親情報・特技など）</span>
-                <input type="text" id="monsterMemo" class="input" maxlength="80" placeholder="例：ホイミ持ち／親：○○×△△">
+                <input type="text" id="monsterMemo" class="input" maxlength="200" placeholder="例：ホイミ持ち／親：○○×△△">
               </label>
               <div class="field field-toggle">
                 <span class="field-label">ルーレット対象</span>
@@ -116,6 +116,7 @@
                 <span aria-hidden="true">＋</span> 名簿に登録する
               </button>
               <button type="button" class="btn btn-ghost" id="monsterCancelBtn" style="display:none;">編集をやめる</button>
+              <button type="button" class="btn btn-danger" id="monsterDeleteBtn" style="display:none;">この記録を削除</button>
             </div>
             <p class="form-feedback" id="monsterFormFeedback" aria-live="polite"></p>
           </form>
@@ -421,7 +422,7 @@
             </label>
             <label class="field field-wide">
               <span class="field-label">メモ（任意・親情報は自動で追記されます）</span>
-              <input type="text" id="childMemo" class="input" maxlength="100" placeholder="例：キラーパンサー狙い">
+              <input type="text" id="childMemo" class="input" maxlength="120" placeholder="例：キラーパンサー狙い（親情報は自動追記）">
             </label>
           </div>
           <p class="modal-note">※ 登録すると子どもが「冒険の名簿」に追加され、親2匹は自動で名簿から外れて「配合の記録」に移動します。</p>
@@ -505,6 +506,7 @@
           </div>
           <p class="form-feedback" id="memorialFormFeedback" aria-live="polite"></p>
           <div class="modal-actions">
+            <button type="button" class="btn btn-danger" id="memorialDeleteBtn" style="display:none; margin-right:auto;">この記録を削除</button>
             <button type="button" class="btn btn-ghost" id="memorialCancelBtn">キャンセル</button>
             <button type="submit" class="btn btn-primary" id="memorialSubmitBtn">
               <span aria-hidden="true">🕯️</span> 追悼の書に記録する
