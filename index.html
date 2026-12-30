@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>テリーのワンダーランドSP 配合ルーレット管理帳</title>
+  <meta name="description" content="DQモンスターズ テリーのワンダーランドSP 人生縛り用のモンスター管理・配合ルーレット・追悼記録アプリ">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- アプリ全体 -->
+  <div class="app" id="app">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="title-block">
+          <p class="title-eyebrow">DRAGON QUEST MONSTERS</p>
+          <h1 class="app-title">
+            <span class="title-icon" aria-hidden="true">📖</span>
+            <span class="title-text">テリーのワンダーランドSP<br><span class="title-sub">人生縛り 冒険の書</span></span>
+          </h1>
+          <p class="title-note">配合ルーレット＆名簿管理</p>
+        </div>
+        <div class="header-controls">
+          <button type="button" class="compact-toggle" id="compactToggle" aria-pressed="false" aria-label="録画用コンパクト表示モードを切り替える">
+            <span class="compact-toggle-icon" aria-hidden="true">🎥</span>
+            <span class="compact-toggle-label">録画用コンパクト表示</span>
+            <span class="compact-toggle-state" id="compactToggleState">OFF</span>
+          </button>
+          <p class="save-indicator" id="saveIndicator" aria-live="polite">
+            <span class="save-dot" aria-hidden="true"></span>
+            <span id="saveIndicatorText">自動保存ON</span>
+          </p>
+        </div>
+      </div>
+    </header>
+
+    <!-- タブナビゲーション -->
+    <nav class="tab-nav" aria-label="画面切り替え">
+      <button type="button" class="tab-btn is-active" data-tab="roster" aria-selected="true" aria-controls="tab-roster" id="tabBtn-roster">
+        <span class="tab-icon" aria-hidden="true">⚔️</span>
+        <span class="tab-label">冒険の名簿</span>
+        <span class="tab-count" id="count-roster">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="roulette" aria-selected="false" aria-controls="tab-roulette" id="tabBtn-roulette">
+        <span class="tab-icon" aria-hidden="true">🎰</span>
+        <span class="tab-label">配合ルーレット</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="memorial" aria-selected="false" aria-controls="tab-memorial" id="tabBtn-memorial">
+        <span class="tab-icon" aria-hidden="true">🕯️</span>
+        <span class="tab-label">追悼の書</span>
+        <span class="tab-count" id="count-memorial">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="history" aria-selected="false" aria-controls="tab-history" id="tabBtn-history">
+        <span class="tab-icon" aria-hidden="true">📜</span>
+        <span class="tab-label">配合の記録・データ管理</span>
+        <span class="tab-count" id="count-history">0</span>
+      </button>
+    </nav>
+
+    <main class="main">
+      <!-- ==================== 1. 冒険の名簿 ==================== -->
+      <section class="tab-panel is-active" id="tab-roster" role="tabpanel" aria-labelledby="tabBtn-roster" data-tab-panel="roster">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title"><span class="panel-title-icon" aria-hidden="true">⚔️</span>冒険の名簿</h2>
+            <p class="panel-desc">いま一緒に旅をしている仲間たち。配合に使う子は「ルーレット対象」をONにします。</p>
+          </div>
+        </div>
+
+        <!-- 登録フォーム（コンパクト時は非表示） -->
+        <div class="card form-card hide-in-compact" id="rosterFormCard">
+          <div class="card-header-row">
+            <h3 class="card-title" id="rosterFormTitle">仲間を登録する</h3>
+            <p class="card-hint">＊は必須</p>
+          </div>
+          <form id="monsterForm" class="monster-form" autocomplete="off">
+            <input type="hidden" id="monsterId" value="">
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">名前（ニックネーム）<span class="req">*</span></span>
+                <input type="text" id="monsterName" class="input" maxlength="30" required placeholder="例：スラぼう">
+              </label>
+              <label class="field">
+                <span class="field-label">種族名</span>
+                <input type="text" id="monsterSpecies" class="input" maxlength="30" placeholder="例：スライム">
+              </label>
+              <label class="field">
+                <span class="field-label">性別</span>
+                <select id="monsterSex" class="input">
+                  <option value="male">♂ オス</option>
+                  <option value="female">♀ メス</option>
+                  <option value="bisexual">♂♀ 両性</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">レベル</span>
+                <input type="number" id="monsterLevel" class="input" min="1" max="99" inputmode="numeric" placeholder="例：5">
+              </label>
+              <label class="field field-wide">
+                <span class="field-label">メモ（親情報・特技など）</span>
+                <input type="text" id="monsterMemo" class="input" maxlength="80" placeholder="例：ホイミ持ち／親：○○×△△">
+              </label>
+              <div class="field field-toggle">
+                <span class="field-label">ルーレット対象</span>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="monsterRouletteTarget" checked>
+                  <span class="toggle-ui" aria-hidden="true"></span>
+                  <span class="toggle-text" id="monsterRouletteTargetText">ON（抽選に入れる）</span>
+                </label>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="monsterSubmitBtn">
+                <span aria-hidden="true">＋</span> 名簿に登録する
+              </button>
+              <button type="button" class="btn btn-ghost" id="monsterCancelBtn" style="display:none;">編集をやめる</button>
+            </div>
+            <p class="form-feedback" id="monsterFormFeedback" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <!-- 絞り込み・一覧 -->
+        <div class="card">
+          <div class="list-toolbar">
+            <div class="list-toolbar-left">
+              <h3 class="card-title">仲間の一覧</h3>
+              <p class="list-summary" id="rosterSummary">0匹</p>
+            </div>
+            <div class="filters hide-in-compact">
+              <label class="filter-field">
+                <span class="filter-label">性別</span>
+                <select id="filterSex" class="input input-sm">
+                  <option value="all">全員</option>
+                  <option value="male">♂ のみ</option>
+                  <option value="female">♀ のみ</option>
+                  <option value="bisexual">♂♀ のみ</option>
+                </select>
+              </label>
+              <label class="filter-check">
+                <input type="checkbox" id="filterTargetOnly">
+                <span>ルーレット対象のみ</span>
+              </label>
+            </div>
+          </div>
+          <!-- コンパクト時用の簡易フィルター表示 -->
+          <div class="compact-filter-note show-in-compact" id="compactFilterNote" aria-live="polite"></div>
+          <div class="monster-list" id="rosterList">
+            <!-- JSで描画 -->
+          </div>
+          <div class="empty-state" id="rosterEmpty" style="display:none;">
+            <p class="empty-icon" aria-hidden="true">🥚</p>
+            <p class="empty-title">まだ仲間がいません</p>
+            <p class="empty-desc">「仲間を登録する」からモンスターを追加してください。</p>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 2. 配合ルーレット ==================== -->
+      <section class="tab-panel" id="tab-roulette" role="tabpanel" aria-labelledby="tabBtn-roulette" data-tab-panel="roulette">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title"><span class="panel-title-icon" aria-hidden="true">🎰</span>配合ルーレット</h2>
+            <p class="panel-desc">ルーレット対象の仲間から、次に配合する2匹を運命にゆだねます。</p>
+          </div>
+        </div>
+
+        <div class="roulette-layout">
+          <!-- 候補表示 -->
+          <div class="card roulette-candidates-card hide-in-compact">
+            <div class="candidates-grid">
+              <div class="candidate-pool">
+                <h3 class="pool-title"><span class="sex-badge sex-male">♂</span>♂枠の候補</h3>
+                <p class="pool-count" id="malePoolCount">0匹</p>
+                <ul class="pool-list" id="malePoolList"></ul>
+              </div>
+              <div class="candidate-pool">
+                <h3 class="pool-title"><span class="sex-badge sex-female">♀</span>♀枠の候補</h3>
+                <p class="pool-count" id="femalePoolCount">0匹</p>
+                <ul class="pool-list" id="femalePoolList"></ul>
+              </div>
+            </div>
+            <p class="pool-note">※ ♂♀（両性）は両方の枠の候補になりますが、同じ回の抽選で両枠に同時に選ばれることはありません。</p>
+          </div>
+
+          <!-- ルーレット本体 -->
+          <div class="card roulette-main-card">
+            <div class="roulette-status" id="rouletteStatus" aria-live="polite">
+              「♂と♀を同時に抽選！」を押して運命を決めよう。
+            </div>
+
+            <div class="roulette-slots">
+              <div class="slot slot-male" id="slotMale">
+                <div class="slot-header">
+                  <span class="slot-role">♂枠（父）</span>
+                  <button type="button" class="btn btn-small btn-secondary" id="rerollMaleBtn">
+                    <span aria-hidden="true">↻</span> ♂だけ再抽選
+                  </button>
+                </div>
+                <div class="slot-window">
+                  <div class="slot-sex-mark" aria-hidden="true">♂</div>
+                  <p class="slot-name" id="slotMaleName">？？？</p>
+                  <p class="slot-detail" id="slotMaleDetail">候補から抽選されます</p>
+                </div>
+              </div>
+
+              <div class="slot-vs" aria-hidden="true">
+                <span class="slot-vs-x">×</span>
+              </div>
+
+              <div class="slot slot-female" id="slotFemale">
+                <div class="slot-header">
+                  <span class="slot-role">♀枠（母）</span>
+                  <button type="button" class="btn btn-small btn-secondary" id="rerollFemaleBtn">
+                    <span aria-hidden="true">↻</span> ♀だけ再抽選
+                  </button>
+                </div>
+                <div class="slot-window">
+                  <div class="slot-sex-mark" aria-hidden="true">♀</div>
+                  <p class="slot-name" id="slotFemaleName">？？？</p>
+                  <p class="slot-detail" id="slotFemaleDetail">候補から抽選されます</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="roulette-actions">
+              <button type="button" class="btn btn-primary btn-large" id="spinBothBtn">
+                <span class="btn-icon" aria-hidden="true">🎲</span> ♂と♀を同時に抽選！
+              </button>
+              <button type="button" class="btn btn-ghost" id="skipRouletteBtn" style="display:none;">
+                演出をスキップ
+              </button>
+            </div>
+
+            <div class="pair-result" id="pairResult" aria-live="polite">
+              <p class="pair-result-label">今回の配合ペア</p>
+              <p class="pair-result-text" id="pairResultText">まだ抽選されていません</p>
+            </div>
+
+            <div class="pair-confirm">
+              <button type="button" class="btn btn-accent btn-large" id="confirmPairBtn" disabled>
+                <span aria-hidden="true">🥚</span> この2匹で配合する！
+              </button>
+              <p class="pair-confirm-note">※ 押すと子どもの登録画面が開き、確定すると親2匹は自動で「配合の記録」へ移動します。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- ==================== 3. 追悼の書 ==================== -->
+      <section class="tab-panel" id="tab-memorial" role="tabpanel" aria-labelledby="tabBtn-memorial" data-tab-panel="memorial">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title"><span class="panel-title-icon" aria-hidden="true">🕯️</span>追悼の書</h2>
+            <p class="panel-desc">旅の途中で力尽きた仲間たちの記録。白黒ではなく、冒険の書に残る思い出として。</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="list-toolbar">
+            <div class="list-toolbar-left">
+              <h3 class="card-title">追悼カード一覧</h3>
+              <p class="list-summary" id="memorialSummary">0件</p>
+            </div>
+            <div class="filters hide-in-compact">
+              <label class="filter-field">
+                <span class="filter-label">並び順</span>
+                <select id="memorialSort" class="input input-sm">
+                  <option value="newest">新しい順</option>
+                  <option value="oldest">古い順</option>
+                  <option value="part">パート順</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="memorial-list" id="memorialList">
+            <!-- JSで描画 -->
+          </div>
+          <div class="empty-state" id="memorialEmpty">
+            <p class="empty-icon" aria-hidden="true">🌿</p>
+            <p class="empty-title">追悼の記録はまだありません</p>
+            <p class="empty-desc">名簿の「お別れ」から、旅を終えた仲間をここに残せます。</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. 配合の記録・データ管理 ==================== -->
+      <section class="tab-panel" id="tab-history" role="tabpanel" aria-labelledby="tabBtn-history" data-tab-panel="history">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title"><span class="panel-title-icon" aria-hidden="true">📜</span>配合の記録・データ管理</h2>
+            <p class="panel-desc">配合の家系履歴と、データのバックアップ・復元はこちら。</p>
+          </div>
+        </div>
+
+        <!-- 配合履歴 -->
+        <div class="card">
+          <div class="list-toolbar">
+            <div class="list-toolbar-left">
+              <h3 class="card-title">配合の記録</h3>
+              <p class="list-summary" id="historySummary">0件</p>
+            </div>
+          </div>
+          <div class="history-list" id="historyList">
+            <!-- JSで描画 -->
+          </div>
+          <div class="empty-state" id="historyEmpty">
+            <p class="empty-icon" aria-hidden="true">🥚</p>
+            <p class="empty-title">配合の記録はまだありません</p>
+            <p class="empty-desc">ルーレットでペアを決めて「この2匹で配合する！」を押すと記録されます。</p>
+          </div>
+        </div>
+
+        <!-- データ管理 -->
+        <div class="card data-card hide-in-compact">
+          <div class="card-header-row">
+            <h3 class="card-title">データ管理（バックアップ）</h3>
+            <p class="card-hint">録画データの消失防止に</p>
+          </div>
+          <p class="data-desc">
+            データはこのブラウザの <strong>localStorage</strong> に自動保存されています。別PCへの移動や保険のために、定期的にJSON書き出しをおすすめします。
+          </p>
+          <div class="data-actions">
+            <div class="data-action-item">
+              <button type="button" class="btn btn-primary" id="exportBtn">
+                <span aria-hidden="true">💾</span> JSONを書き出す（エクスポート）
+              </button>
+              <p class="data-action-note">名簿・追悼・配合記録・画像をまとめて1つのファイルに保存します。</p>
+            </div>
+            <div class="data-action-item">
+              <button type="button" class="btn btn-secondary" id="importBtn">
+                <span aria-hidden="true">📂</span> JSONから復元（インポート）
+              </button>
+              <input type="file" id="importFileInput" accept=".json,application/json" style="display:none;">
+              <p class="data-action-note">書き出したJSONを読み込みます。<strong>現在のデータは上書き</strong>されます（確認あり）。</p>
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <div class="data-subsection">
+            <h4 class="subsection-title">サンプル・リセット</h4>
+            <div class="data-actions">
+              <div class="data-action-item">
+                <button type="button" class="btn btn-secondary" id="loadSampleBtn">
+                  <span aria-hidden="true">🧪</span> パート1のサンプルデータを入れる
+                </button>
+                <p class="data-action-note">動作確認用の9匹を追加します（既存データは消えません／確認あり）。</p>
+              </div>
+              <div class="data-action-item">
+                <button type="button" class="btn btn-danger" id="resetAllBtn">
+                  <span aria-hidden="true">⚠️</span> 全データをリセット
+                </button>
+                <p class="data-action-note">名簿・追悼・配合記録をすべて消去します。2段階確認あり。</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="storage-info" id="storageInfo">
+            <p class="storage-info-title">保存状況</p>
+            <p class="storage-info-text" id="storageInfoText">計算中...</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>🐉 テリーのワンダーランドSP 人生縛り 配合ルーレット管理帳 ｜ ローカル保存（localStorage）で動作</p>
+    </footer>
+  </div>
+
+  <!-- ==================== モーダル：配合（子ども登録） ==================== -->
+  <div class="modal-overlay" id="pairingModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pairingModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="pairingModalTitle">🥚 配合結果を登録する</h2>
+        <button type="button" class="modal-close" id="pairingModalClose" aria-label="閉じる">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="pairing-parents">
+          <p class="pairing-parents-label">親モンスター</p>
+          <div class="pairing-parents-display">
+            <div class="pairing-parent-card">
+              <span class="sex-badge sex-male">♂</span>
+              <span class="pairing-parent-name" id="pairingFatherName">-</span>
+              <span class="pairing-parent-species" id="pairingFatherSpecies"></span>
+            </div>
+            <span class="pairing-x" aria-hidden="true">×</span>
+            <div class="pairing-parent-card">
+              <span class="sex-badge sex-female">♀</span>
+              <span class="pairing-parent-name" id="pairingMotherName">-</span>
+              <span class="pairing-parent-species" id="pairingMotherSpecies"></span>
+            </div>
+          </div>
+        </div>
+
+        <form id="pairingForm" class="monster-form" autocomplete="off">
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">生まれた子の名前<span class="req">*</span></span>
+              <input type="text" id="childName" class="input" maxlength="30" required placeholder="例：ベビースラ">
+            </label>
+            <label class="field">
+              <span class="field-label">種族名</span>
+              <input type="text" id="childSpecies" class="input" maxlength="30" placeholder="例：スライム">
+            </label>
+            <label class="field">
+              <span class="field-label">性別</span>
+              <select id="childSex" class="input">
+                <option value="male">♂ オス</option>
+                <option value="female">♀ メス</option>
+                <option value="bisexual">♂♀ 両性</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">レベル（初期値）</span>
+              <input type="number" id="childLevel" class="input" min="1" max="99" inputmode="numeric" value="1">
+            </label>
+            <label class="field">
+              <span class="field-label">パート番号</span>
+              <input type="text" id="childPart" class="input" maxlength="20" placeholder="例：#1">
+            </label>
+            <label class="field field-wide">
+              <span class="field-label">メモ（任意・親情報は自動で追記されます）</span>
+              <input type="text" id="childMemo" class="input" maxlength="100" placeholder="例：キラーパンサー狙い">
+            </label>
+          </div>
+          <p class="modal-note">※ 登録すると子どもが「冒険の名簿」に追加され、親2匹は自動で名簿から外れて「配合の記録」に移動します。</p>
+          <p class="form-feedback" id="pairingFormFeedback" aria-live="polite"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" id="pairingCancelBtn">キャンセル</button>
+            <button type="submit" class="btn btn-accent">
+              <span aria-hidden="true">📖</span> 配合を確定して名簿へ追加
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル：お別れ（追悼登録/編集） ==================== -->
+  <div class="modal-overlay" id="memorialModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="memorialModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="memorialModalTitle">🕯️ 追悼の書に記録する</h2>
+        <button type="button" class="modal-close" id="memorialModalClose" aria-label="閉じる">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="memorial-modal-intro" id="memorialModalIntro">
+          <p>旅を終えた仲間のことを、冒険の書に残します。</p>
+        </div>
+        <form id="memorialForm" class="monster-form" autocomplete="off">
+          <input type="hidden" id="memorialId" value="">
+          <input type="hidden" id="memorialSourceMonsterId" value="">
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">名前<span class="req">*</span></span>
+              <input type="text" id="memorialName" class="input" maxlength="30" required>
+            </label>
+            <label class="field">
+              <span class="field-label">種族名</span>
+              <input type="text" id="memorialSpecies" class="input" maxlength="30">
+            </label>
+            <label class="field">
+              <span class="field-label">性別</span>
+              <select id="memorialSex" class="input">
+                <option value="male">♂ オス</option>
+                <option value="female">♀ メス</option>
+                <option value="bisexual">♂♀ 両性</option>
+                <option value="unknown">不明</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">享年（レベル）</span>
+              <input type="number" id="memorialLevel" class="input" min="1" max="99" inputmode="numeric" placeholder="例：12">
+            </label>
+            <label class="field">
+              <span class="field-label">パート数</span>
+              <input type="text" id="memorialPart" class="input" maxlength="20" placeholder="例：#1">
+            </label>
+            <label class="field">
+              <span class="field-label">倒れた場所</span>
+              <input type="text" id="memorialPlace" class="input" maxlength="40" placeholder="例：格闘場Gクラス / 隠し扉のほこら">
+            </label>
+            <label class="field field-wide">
+              <span class="field-label">死因・最期のひとこと</span>
+              <textarea id="memorialCause" class="input input-textarea" maxlength="120" rows="3" placeholder="例：メタルスライムの一撃。よくがんばった…"></textarea>
+            </label>
+            <div class="field field-wide">
+              <span class="field-label">思い出のスクショ（任意）</span>
+              <div class="image-upload-row">
+                <div class="image-preview-wrap">
+                  <img id="memorialImagePreview" class="image-preview" alt="アップロード画像プレビュー" style="display:none;">
+                  <div class="image-preview-placeholder" id="memorialImagePlaceholder">
+                    <span aria-hidden="true">🖼️</span>
+                    <span>画像なし</span>
+                  </div>
+                </div>
+                <div class="image-upload-controls">
+                  <input type="file" id="memorialImageInput" accept="image/*" class="file-input">
+                  <p class="image-upload-note">自動で長辺360pxに縮小・JPEG圧縮して保存します（容量節約）。</p>
+                  <button type="button" class="btn btn-small btn-ghost" id="memorialImageClearBtn">画像を外す</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="form-feedback" id="memorialFormFeedback" aria-live="polite"></p>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-ghost" id="memorialCancelBtn">キャンセル</button>
+            <button type="submit" class="btn btn-primary" id="memorialSubmitBtn">
+              <span aria-hidden="true">🕯️</span> 追悼の書に記録する
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 汎用確認モーダル ==================== -->
+  <div class="modal-overlay" id="confirmModal" aria-hidden="true">
+    <div class="modal modal-small" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+      <div class="modal-header">
+        <h2 class="modal-title" id="confirmModalTitle">確認</h2>
+        <button type="button" class="modal-close" id="confirmModalClose" aria-label="閉じる">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="confirm-message" id="confirmModalMessage"></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="confirmModalCancelBtn">キャンセル</button>
+          <button type="button" class="btn btn-danger" id="confirmModalOkBtn">OK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
