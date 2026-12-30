@@ -2046,10 +2046,9 @@
     if (childPart) parentMemo += ' / 誕生: ' + childPart;
     var mergedMemo = parentMemo;
     if (childMemo) {
-      var suffix = ' / メモ: ';
-      var maxMemoLen = MONSTER_MEMO_MAX - parentMemo.length - suffix.length;
+      var maxMemoLen = MONSTER_MEMO_MAX - parentMemo.length - ' / メモ: '.length;
       if (maxMemoLen > 0) {
-        mergedMemo = parentMemo + suffix + childMemo.slice(0, maxMemoLen);
+        mergedMemo = parentMemo + ' / メモ: ' + childMemo.slice(0, maxMemoLen);
       } else {
         // 親情報が収まらない場合でも最低限親情報を優先（上限は超えないよう切り詰め）
         mergedMemo = parentMemo.slice(0, MONSTER_MEMO_MAX);
